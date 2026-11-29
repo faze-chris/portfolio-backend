@@ -17,6 +17,9 @@ public class UpdateBlogpostTests : IClassFixture<WebApplicationFactory<Program>>
     private const string AuthSchemeName = "MockAuth";
     private const string RoleName = "Admin";
     private const string MockUserName = "FakeAdmin";
+    private const string GuestAuthSchemeName = "MockGuestAuth";
+    private const string GuestRoleName = "Gast";
+    private const string MockGuestUserName = "FakeGuest";
 
     public UpdateBlogpostTests(WebApplicationFactory<Program> factory)
     {
@@ -39,14 +42,30 @@ public class UpdateBlogpostTests : IClassFixture<WebApplicationFactory<Program>>
         }
     }
 
+    // Extra mock voor de edge case met de rol Gast
+    private class MockGuestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
+    {
+        public MockGuestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+            : base(options, logger, encoder) { }
+
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            // fake user met de rol gast
+            var claims = new[] { new Claim(ClaimTypes.Name, MockGuestUserName), new Claim(ClaimTypes.Role, GuestRoleName) };
+            var ticket = new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, GuestAuthSchemeName)), GuestAuthSchemeName);
+
+            return Task.FromResult(AuthenticateResult.Success(ticket));
+        }
+    }
+
     [Fact]
     // Test of een user zonder rol een blogpost kan updaten
     public async Task updateBlogpost_WithoutAuth_ReturnsUnauthorized()
     {
         // Arrange: Zet een standaard user en testdata klaar
         var client = _factory.CreateClient();
-        var updateData = new { Title = "randum Update" };
-        string expectedErrorPrefix = "Verwachtte 401 of 403, maar kreeg ";
+        var updateData = new { Title = "Random Update" };
+        string expectedErrorPrefix = "Expected 401 or 403, but got ";
 
         // Act
         var response = await client.PutAsJsonAsync(ApiRoute + "/1", updateData);
@@ -72,8 +91,8 @@ public class UpdateBlogpostTests : IClassFixture<WebApplicationFactory<Program>>
         // data voor nieuwe blogpost om eerst aan te maken
         var initialBlogpost = new
         {
-            Title = "Oud Blogpost",
-            Content = "Oude Content",
+            Title = "Old Blogpost",
+            Content = "Old Content",
             Date = DateTime.UtcNow,
             ImageUrl = "img",
             LinkedInUrl = "url"
@@ -86,8 +105,8 @@ public class UpdateBlogpostTests : IClassFixture<WebApplicationFactory<Program>>
         // data voor update
         var updatedBlogpost = new
         {
-            Title = "Nieuw Blogpost",
-            Content = "Nieuwe Content",
+            Title = "New Blogpost",
+            Content = "New Content",
             Date = DateTime.UtcNow,
             ImageUrl = "img",
             LinkedInUrl = "url"
@@ -98,5 +117,67 @@ public class UpdateBlogpostTests : IClassFixture<WebApplicationFactory<Program>>
 
         // Assert: Controleer of de server de status 204 code stuurt
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    [Fact]
+    // Edge case: test of een ingelogde Gast geweigerd wordt met 403
+    public async Task updateBlogpost_AsGuest_ReturnsForbidden()
+    {
+        // Arrange: maak een gast user aan met de Gast mock en testdata
+        var client = _factory.WithWebHostBuilder(b => b.ConfigureServices(s =>
+            s.AddAuthentication(GuestAuthSchemeName).AddScheme<AuthenticationSchemeOptions, MockGuestAuthHandler>(GuestAuthSchemeName, _ => { })
+        )).CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(GuestAuthSchemeName);
+
+        var updatedBlogpost = new
+        {
+            Title = "Guest Update",
+            Content = "Should not succeed",
+            Date = DateTime.UtcNow,
+            ImageUrl = "img",
+            LinkedInUrl = "url"
+        };
+        string expectedErrorPrefix = "Expected 403 Forbidden, but got ";
+
+        // Act
+        var response = await client.PutAsJsonAsync(ApiRoute + "/1", updatedBlogpost);
+
+        // Assert: check of server 403 Forbidden terugstuurt
+        Assert.True(
+            response.StatusCode == HttpStatusCode.Forbidden,
+            expectedErrorPrefix + response.StatusCode
+        );
+    }
+
+    [Fact]
+    // Edge case: test of een Admin een 404 NotFound krijgt bij een niet-bestaand ID
+    public async Task updateBlogpost_AsAdmin_WithNonExistentId_ReturnsNotFound()
+    {
+        // Arrange: maak een admin user aan via mock en zet update data klaar
+        var client = _factory.WithWebHostBuilder(b => b.ConfigureServices(s =>
+            s.AddAuthentication(AuthSchemeName).AddScheme<AuthenticationSchemeOptions, MockAuthHandler>(AuthSchemeName, _ => { })
+        )).CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(AuthSchemeName);
+
+        var updatedBlogpost = new
+        {
+            Title = "Non Existent Blogpost",
+            Content = "Content",
+            Date = DateTime.UtcNow,
+            ImageUrl = "img",
+            LinkedInUrl = "url"
+        };
+        string expectedErrorPrefix = "Expected 404 NotFound, but got ";
+
+        // Act
+        var response = await client.PutAsJsonAsync(ApiRoute + "/999999", updatedBlogpost);
+
+        // Assert: check of server 404 NotFound terugstuurt
+        Assert.True(
+            response.StatusCode == HttpStatusCode.NotFound,
+            expectedErrorPrefix + response.StatusCode
+        );
     }
 }

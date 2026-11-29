@@ -83,7 +83,7 @@ public class CreateProjectTests : IClassFixture<WebApplicationFactory<Program>>
         // Act
         var response = await client.PostAsJsonAsync(ApiRoute, newProject);
 
-        // Assert: Controleer of de server de status 201 code stuurt
+        // Assert: Controleer of de server de status 201 code Qstuurt
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 }
