@@ -45,6 +45,16 @@ Hier is een lijst met commando's die veel worden gebruikt tijdens het programmer
 "dotnet ef database update": Pusht de wijzigingen uit je migratie daadwerkelijk naar de PostgreSQL database. Dit zorgt ervoor dat de nieuwe tabellen of kolommen fysiek worden aangemaakt.
 
 Testen Uitvoeren (xUnit)
-Het project bevat integratietesten voor de CRUD-operaties (Create, Read, Update, Delete) en checkt ook direct of de beveiliging werkt. 
+Het project bevat integratietesten voor de CRUD-operaties (Create, Read, Update, Delete) voor zowel Projects als Blogposts. Naast de standaard testen worden ook edge cases en de beveiliging getest (zoals 401 Unauthorized, 403 Forbidden, 400 BadRequest en 404 NotFound).
+
+Hoe de testen werken:
+
+"WebApplicationFactory" (Factory): Start een nep-server in het geheugen op met de hele API (Program.cs, inclusief endpoints, beveiliging en database-koppeling), zodat de testen kunnen draaien zonder "dotnet run" of localhost.
+
+"IClassFixture": Zorgt ervoor dat xUnit de WebApplicationFactory maar een keer opstart voor een hele testklasse en hergebruikt tussen de testen, zodat alles snel blijft draaien.
+
+"HttpClient" (Client): Werkt als een nep-browser (net als Swagger) die echte HTTP-verzoeken (GET, POST, PUT, DELETE) naar de nep-server stuurt en het antwoord opvangt om te controleren met Assert.
+
+Mock authenticatie ("MockAuthHandler" en "MockGuestAuthHandler"): Via WithWebHostBuilder wordt tijdens een test een nep-gebruiker met de rol Admin of Gast meegegeven. Zo wordt getest of een Admin toegang krijgt (201/204) en een ingelogde Gast wordt geweigerd (403 Forbidden).
 
 Typ: "dotnet test PortfolioSolution.slnx"
