@@ -17,6 +17,9 @@ public class UpdateProjectTests : IClassFixture<WebApplicationFactory<Program>>
     private const string AuthSchemeName = "MockAuth";
     private const string RoleName = "Admin";
     private const string MockUserName = "FakeAdmin";
+    private const string GuestAuthSchemeName = "MockGuestAuth";
+    private const string GuestRoleName = "Gast";
+    private const string MockGuestUserName = "FakeGuest";
 
     public UpdateProjectTests(WebApplicationFactory<Program> factory)
     {
@@ -39,14 +42,30 @@ public class UpdateProjectTests : IClassFixture<WebApplicationFactory<Program>>
         }
     }
 
+    // Extra mock voor de edge case met de rol Gast
+    private class MockGuestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
+    {
+        public MockGuestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+            : base(options, logger, encoder) { }
+
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            // fake user met de rol gast
+            var claims = new[] { new Claim(ClaimTypes.Name, MockGuestUserName), new Claim(ClaimTypes.Role, GuestRoleName) };
+            var ticket = new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, GuestAuthSchemeName)), GuestAuthSchemeName);
+
+            return Task.FromResult(AuthenticateResult.Success(ticket));
+        }
+    }
+
     [Fact]
     // Test of een user zonder rol een project kan updaten
     public async Task updateProject_WithoutAuth_ReturnsUnauthorized()
     {
         // Arrange: Zet een standaard user en testdata klaar
         var client = _factory.CreateClient();
-        var updateData = new { Title = "randum Update" };
-        string expectedErrorPrefix = "Verwachtte 401 of 403, maar kreeg ";
+        var updateData = new { Title = "Random Update" };
+        string expectedErrorPrefix = "Expected 401 or 403, but got ";
 
         // Act
         var response = await client.PutAsJsonAsync(ApiRoute + "/1", updateData);
@@ -72,8 +91,8 @@ public class UpdateProjectTests : IClassFixture<WebApplicationFactory<Program>>
         // data voor nieuwe project om eerst aan te maken
         var initialProject = new
         {
-            Title = "Oud Project",
-            Description = "Oude Description",
+            Title = "Old Project",
+            Description = "Old Description",
             Category = "Web",
             GitHubUrl = "url",
             Date = DateTime.UtcNow,
@@ -87,8 +106,8 @@ public class UpdateProjectTests : IClassFixture<WebApplicationFactory<Program>>
         // data voor update PUT
         var updatedProject = new
         {
-            Title = "UPDATE Project",
-            Description = "UPDATE Description",
+            Title = "Updated Project",
+            Description = "Updated Description",
             Category = "Web",
             GitHubUrl = "url",
             Date = DateTime.UtcNow,
@@ -100,5 +119,69 @@ public class UpdateProjectTests : IClassFixture<WebApplicationFactory<Program>>
 
         // Assert: Controleer of de server de status 204 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    [Fact]
+    // Edge case: test of een ingelogde Gast geweigerd wordt met 403
+    public async Task updateProject_AsGuest_ReturnsForbidden()
+    {
+        // Arrange: maak een gast user aan met de Gast mock en testdata
+        var client = _factory.WithWebHostBuilder(b => b.ConfigureServices(s =>
+            s.AddAuthentication(GuestAuthSchemeName).AddScheme<AuthenticationSchemeOptions, MockGuestAuthHandler>(GuestAuthSchemeName, _ => { })
+        )).CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(GuestAuthSchemeName);
+
+        var updatedProject = new
+        {
+            Title = "Guest Update",
+            Description = "Should not succeed",
+            Category = "Web",
+            GitHubUrl = "url",
+            Date = DateTime.UtcNow,
+            ImageUrl = "img"
+        };
+        string expectedErrorPrefix = "Expected 403 Forbidden, but got ";
+
+        // Act
+        var response = await client.PutAsJsonAsync(ApiRoute + "/1", updatedProject);
+
+        // Assert: check of server 403 Forbidden terugstuurt
+        Assert.True(
+            response.StatusCode == HttpStatusCode.Forbidden,
+            expectedErrorPrefix + response.StatusCode
+        );
+    }
+
+    [Fact]
+    // Edge case: test of een Admin een 404 NotFound krijgt bij een niet-bestaand ID
+    public async Task updateProject_AsAdmin_WithNonExistentId_ReturnsNotFound()
+    {
+        // Arrange: maak een admin user aan via mock en zet update data klaar
+        var client = _factory.WithWebHostBuilder(b => b.ConfigureServices(s =>
+            s.AddAuthentication(AuthSchemeName).AddScheme<AuthenticationSchemeOptions, MockAuthHandler>(AuthSchemeName, _ => { })
+        )).CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(AuthSchemeName);
+
+        var updatedProject = new
+        {
+            Title = "Non Existent Project",
+            Description = "Description",
+            Category = "Web",
+            GitHubUrl = "url",
+            Date = DateTime.UtcNow,
+            ImageUrl = "img"
+        };
+        string expectedErrorPrefix = "Expected 404 NotFound, but got ";
+
+        // Act
+        var response = await client.PutAsJsonAsync(ApiRoute + "/999999", updatedProject);
+
+        // Assert: check of server 404 NotFound terugstuurt
+        Assert.True(
+            response.StatusCode == HttpStatusCode.NotFound,
+            expectedErrorPrefix + response.StatusCode
+        );
     }
 }
