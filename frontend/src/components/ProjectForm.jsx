@@ -23,8 +23,8 @@ export default function ProjectForm({ initialData = null, onSubmit, onCancel }) 
         category: category.trim(),
         description: description.trim(),
         date: new Date(date).toISOString(),
-        imageUrl: imageUrl.trim() || null,
-        gitHubUrl: gitHubUrl.trim() || null,
+        imageUrl: imageUrl.trim() ,
+        gitHubUrl: gitHubUrl.trim(),
       });
     } catch (err) {
       setError(err.message || "Failed to save project.");
