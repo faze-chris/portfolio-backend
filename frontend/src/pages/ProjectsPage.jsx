@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { createProject, getProjects } from "../api/projects.js";
 import { useAuth } from "../auth/AuthContext.jsx";
+import PageHeader from "../components/PageHeader.jsx";
 import ProjectCard from "../components/ProjectCard.jsx";
 import ProjectForm from "../components/ProjectForm.jsx";
+import ProjectSortDropdown from "../components/ProjectSortDropdown.jsx";
 
 export default function ProjectsPage() {
   const { isAdmin } = useAuth();
@@ -10,6 +12,7 @@ export default function ProjectsPage() {
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [filter, setFilter] = useState("all");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,14 +44,22 @@ export default function ProjectsPage() {
     setShowForm(false);
   }
 
+  const filteredProjects = projects.filter((project) => {
+    if (filter === "all") return true;
+    const cat = (project.category || "").toLowerCase();
+    return cat.includes(filter);
+  });
+
   return (
-    <section aria-label="Projects">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2>Projects</h2>
+    <section aria-label="Projects" className="fade-in">
+      <PageHeader title="My projects" />
+
+      <div className="projects-toolbar">
+        <ProjectSortDropdown activeFilter={filter} onChange={setFilter} />
         {isAdmin && (
           <button
             type="button"
-            className="btn"
+            className="btn btn-red"
             onClick={() => setShowForm((prev) => !prev)}
           >
             {showForm ? "Close Form" : "+ Add Project"}
@@ -72,11 +83,15 @@ export default function ProjectsPage() {
       {status === "empty" && <p>No projects found.</p>}
 
       {status === "success" && (
-        <div className="list">
-          {projects.map((project) => (
-            <ProjectCard key={project.id} project={project} />
-          ))}
-        </div>
+        filteredProjects.length > 0 ? (
+          <div className="card-container">
+            {filteredProjects.map((project) => (
+              <ProjectCard key={project.id} project={project} />
+            ))}
+          </div>
+        ) : (
+          <p style={{ textAlign: "center" }}>No projects match this filter.</p>
+        )
       )}
     </section>
   );
