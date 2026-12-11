@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
@@ -15,7 +16,8 @@ builder.Services.AddIdentityApiEndpoints<IdentityUser>()
 
 builder.Services.AddAuthentication();
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy("CanEdit", policy => policy.RequireRole( "Admin"));
+    .AddPolicy("CanEdit", policy => policy.RequireRole("Admin"));
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -24,15 +26,17 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
     app.MapOpenApi();
 }
+
 await DbInitializer.SeedAsync(app.Services);
 
 app.UseHttpsRedirection();
-// belangrijk voor de authenticatie en autorisatie van de API endpoints
+
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapIdentityApi<IdentityUser>();
 
+app.MapAuthEndpoints();
 app.MapProjectEndpoints();
 app.MapBlogpostEndpoints();
 
