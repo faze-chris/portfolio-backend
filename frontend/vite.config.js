@@ -11,6 +11,16 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      '/login': {
+        target: 'http://localhost:5139',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/register': {
+        target: 'http://localhost:5139',
+        changeOrigin: true,
+        secure: false,
+      },
     },
   },
 })
