@@ -2,19 +2,16 @@ import { Link } from "react-router";
 
 export default function BlogpostCard({ blogpost }) {
   return (
-    <article className="card">
+    <article className="blog-card">
       {blogpost.imageUrl && (
-        <img src={blogpost.imageUrl} alt={blogpost.title} />
+        <div className="blog-card-image-wrap">
+          <img src={blogpost.imageUrl} alt={blogpost.title} />
+        </div>
       )}
-      <div className="card-content">
+      <div className="blog-card-content">
         <h3>{blogpost.title}</h3>
-        {blogpost.date && (
-          <p className="card-meta">
-            {new Date(blogpost.date).toLocaleDateString()}
-          </p>
-        )}
         <p>{blogpost.content}</p>
-        <Link to={`/blogposts/${blogpost.id}`} className="btn">
+        <Link to={`/blogposts/${blogpost.id}`} className="btn btn-red btn-full">
           Read More
         </Link>
       </div>

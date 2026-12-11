@@ -3,6 +3,7 @@ import { createBlogpost, getBlogposts } from "../api/blogposts.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import BlogpostCard from "../components/BlogpostCard.jsx";
 import BlogpostForm from "../components/BlogpostForm.jsx";
+import PageHeader from "../components/PageHeader.jsx";
 
 export default function BlogpostsPage() {
   const { isAdmin } = useAuth();
@@ -42,19 +43,23 @@ export default function BlogpostsPage() {
   }
 
   return (
-    <section aria-label="Blogposts">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2>Blogposts</h2>
-        {isAdmin && (
+    <section aria-label="Blogposts" className="blog-section fade-in">
+      <PageHeader
+        title="Blog"
+        subtitle="All the news about me and my projects"
+      />
+
+      {isAdmin && (
+        <div className="projects-toolbar">
           <button
             type="button"
-            className="btn"
+            className="btn btn-red"
             onClick={() => setShowForm((prev) => !prev)}
           >
             {showForm ? "Close Form" : "+ Add Blogpost"}
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {isAdmin && showForm && (
         <BlogpostForm
@@ -72,7 +77,7 @@ export default function BlogpostsPage() {
       {status === "empty" && <p>No blogposts found.</p>}
 
       {status === "success" && (
-        <div className="list">
+        <div className="blog-card-container">
           {blogposts.map((blogpost) => (
             <BlogpostCard key={blogpost.id} blogpost={blogpost} />
           ))}
