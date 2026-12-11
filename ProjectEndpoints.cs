@@ -39,6 +39,26 @@ public static class ProjectEndpoints
         .WithName("CreateProject")
         .RequireAuthorization("CanEdit");
 
+        // READ BY ID / GET open
+        group.MapGet("/{id}", (PortfolioDb db, int id) =>
+        {
+            var project = db.Projects.Find(id);
+            if (project == null) return Results.NotFound();
+
+            var response = new ProjectResponse
+            {
+                Id = project.Id,
+                Title = project.Title,
+                Description = project.Description,
+                Category = project.Category,
+                GitHubUrl = project.GitHubUrl,
+                Date = project.Date,
+                ImageUrl = project.ImageUrl
+            };
+
+            return Results.Ok(response);
+        }).WithName("GetProjectById");
+        
         // READ / GET open
         group.MapGet("/", (PortfolioDb db) =>
         {

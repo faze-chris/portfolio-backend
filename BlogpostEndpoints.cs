@@ -10,23 +10,23 @@ public static class BlogpostEndpoints
         // CREATE / POST Beveiligd
         group.MapPost("/", (PortfolioDb db, [FromBody] CreateBlogpostRequest request) =>
         {
-            var newBlogpost = new Blogpost 
-            { 
-                Title = request.Title, 
-                Content = request.Content, 
+            var newBlogpost = new Blogpost
+            {
+                Title = request.Title,
+                Content = request.Content,
                 Date = request.Date,
                 ImageUrl = request.ImageUrl,
                 LinkedInUrl = request.LinkedInUrl
             };
-            
+
             db.Blogposts.Add(newBlogpost);
             db.SaveChanges();
-            
-            var response = new BlogpostResponse 
-            { 
-                Id = newBlogpost.Id, 
-                Title = newBlogpost.Title, 
-                Content = newBlogpost.Content, 
+
+            var response = new BlogpostResponse
+            {
+                Id = newBlogpost.Id,
+                Title = newBlogpost.Title,
+                Content = newBlogpost.Content,
                 Date = newBlogpost.Date,
                 ImageUrl = newBlogpost.ImageUrl,
                 LinkedInUrl = newBlogpost.LinkedInUrl
@@ -35,6 +35,25 @@ public static class BlogpostEndpoints
         })
         .WithName("CreateBlogpost")
         .RequireAuthorization("CanEdit");
+        
+        // READ BY ID / GET open
+        group.MapGet("/{id}", (PortfolioDb db, int id) =>
+        {
+            var blogpost = db.Blogposts.Find(id);
+            if (blogpost == null) return Results.NotFound();
+
+            var response = new BlogpostResponse
+            {
+                Id = blogpost.Id,
+                Title = blogpost.Title,
+                Content = blogpost.Content,
+                Date = blogpost.Date,
+                ImageUrl = blogpost.ImageUrl,
+                LinkedInUrl = blogpost.LinkedInUrl
+            };
+
+            return Results.Ok(response);
+        }).WithName("GetBlogpostById");
 
         // READ / GET open
         group.MapGet("/", (PortfolioDb db) =>

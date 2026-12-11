@@ -1,0 +1,12 @@
+import { Link } from "react-router";
+
+export default function ProjectCard({ project }) {
+  return (
+    <article className="card">
+      <h3>{project.title}</h3>
+      {project.category && <p>Category: {project.category}</p>}
+      <p>{project.description}</p>
+      <Link to={`/projects/${project.id}`}>View project</Link>
+    </article>
+  );
+}
