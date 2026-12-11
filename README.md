@@ -6,9 +6,9 @@ Volg de stappen om het project voor de eerste keer localhost te laten runnen:
 
 Open de terminal in het project.
 
-Typ het commando "dotnet build" in om te controleren of er geen typefouten in je code zitten.
+Typ het commando "dotnet build PortfolioSolution.slnx" in om te controleren of er geen typefouten in je code zitten.
 
-Typ het commando "dotnet ef database update" in. Dit zorgt ervoor dat de lege database wordt gevuld met de juiste tabellen (zoals users, projecten en blogposts).
+Typ het commando "dotnet ef database update --project portfolio-backend.csproj" in. Dit zorgt ervoor dat de lege database wordt gevuld met de juiste tabellen (zoals users, projecten en blogposts). (Werkt "dotnet ef" niet? Installeer de tool eerst eenmalig met "dotnet tool install --global dotnet-ef".)
 
 Typ het commando "dotnet run" in om de lokale server op te starten.
 
@@ -38,11 +38,11 @@ Hier is een lijst met commando's die veel worden gebruikt tijdens het programmer
 
 "dotnet run": Start je lokale ASP.NET Core server op. Hiermee komt je backend online en kun je via de browser naar je Swagger UI navigeren om je endpoints te testen.
 
-"dotnet build": Controleert je project op syntaxfouten zonder de server op te starten. Handig om na een aanpassing snel te checken of je ergens een puntkomma bent vergeten.
+"dotnet build PortfolioSolution.slnx": Controleert de hele solution (backend en testen) op syntaxfouten zonder de server op te starten. Handig om na een aanpassing snel te checken of je ergens een puntkomma bent vergeten.
 
-"dotnet ef migrations add ": Maakt een nieuw migratiebestand aan. Dit commando gebruik je direct nadat je een veld in je datamodel hebt toegevoegd, gewijzigd of verwijderd (bijvoorbeeld "dotnet ef migrations add AddImageUrl"). Zorg dat de server gestopt is voordat je dit typt.
+"dotnet ef migrations add  --project portfolio-backend.csproj": Maakt een nieuw migratiebestand aan. Dit commando gebruik je direct nadat je een veld in je datamodel hebt toegevoegd, gewijzigd of verwijderd (bijvoorbeeld "dotnet ef migrations add AddImageUrl --project portfolio-backend.csproj"). Zorg dat de server gestopt is voordat je dit typt.
 
-"dotnet ef database update": Pusht de wijzigingen uit je migratie daadwerkelijk naar de PostgreSQL database. Dit zorgt ervoor dat de nieuwe tabellen of kolommen fysiek worden aangemaakt.
+"dotnet ef database update --project portfolio-backend.csproj": Pusht de wijzigingen uit je migratie daadwerkelijk naar de PostgreSQL database. Dit zorgt ervoor dat de nieuwe tabellen of kolommen fysiek worden aangemaakt.
 
 Testen Uitvoeren (xUnit)
 Het project bevat integratietesten voor de CRUD-operaties (Create, Read, Update, Delete) voor zowel Projects als Blogposts. Naast de standaard testen worden ook edge cases en de beveiliging getest (zoals 401 Unauthorized, 403 Forbidden, 400 BadRequest en 404 NotFound).
