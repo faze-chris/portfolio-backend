@@ -35,7 +35,7 @@ export async function apiRequest(path, { body, ...options } = {}) {
         message = text;
       }
     } catch {
-      // Use fallback message
+      
     }
 
     throw new ApiError(message, response.status);
