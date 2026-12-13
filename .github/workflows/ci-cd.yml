@@ -1,0 +1,134 @@
+name: Portfolio CI/CD
+
+on:
+  push:
+    branches: [main, opdracht-6]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: portfolio_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore EF Core tools and apply migrations
+        env:
+          ConnectionStrings__PortfolioDb: Host=localhost;Port=5432;Database=portfolio_test;Username=postgres;Password=postgres
+        run: |
+          dotnet tool install --global dotnet-ef
+          dotnet ef database update --project portfolio-backend.csproj
+
+      - name: Run backend tests
+        env:
+          ConnectionStrings__PortfolioDb: Host=localhost;Port=5432;Database=portfolio_test;Username=postgres;Password=postgres
+        run: dotnet test PortfolioSolution.slnx -c Release
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build React frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && vars.AZURE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Login to Azure Container Registry
+        run: az acr login --name ${{ vars.ACR_NAME }}
+
+      - name: Build and push API image
+        run: |
+          docker build -f Dockerfile -t ${{ vars.ACR_LOGIN_SERVER }}/portfolio-api:${{ github.sha }} .
+          docker push ${{ vars.ACR_LOGIN_SERVER }}/portfolio-api:${{ github.sha }}
+
+      - name: Build and push Web image
+        run: |
+          docker build -f frontend/Dockerfile -t ${{ vars.ACR_LOGIN_SERVER }}/portfolio-web:${{ github.sha }} .
+          docker push ${{ vars.ACR_LOGIN_SERVER }}/portfolio-web:${{ github.sha }}
+
+  deploy:
+    needs: publish
+    if: github.ref == 'refs/heads/main' && vars.AZURE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Create and run EF Core migration bundle
+        run: |
+          dotnet tool install --global dotnet-ef
+          dotnet ef migrations bundle --project portfolio-backend.csproj --context PortfolioDb --self-contained --target-runtime linux-x64 --output out/efbundle
+          ./out/efbundle --connection "${{ secrets.DB_CONNECTION }}"
+
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Update API Container App
+        run: |
+          az containerapp update \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP }} \
+            --name ${{ vars.API_APP_NAME }} \
+            --image ${{ vars.ACR_LOGIN_SERVER }}/portfolio-api:${{ github.sha }}
+
+      - name: Update Web Container App
+        run: |
+          az containerapp update \
+            --resource-group ${{ vars.AZURE_RESOURCE_GROUP }} \
+            --name ${{ vars.WEB_APP_NAME }} \
+            --image ${{ vars.ACR_LOGIN_SERVER }}/portfolio-web:${{ github.sha }}
