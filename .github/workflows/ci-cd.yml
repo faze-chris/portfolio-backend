@@ -49,7 +49,7 @@ jobs:
       - name: Run backend tests
         env:
           ConnectionStrings__PortfolioDb: Host=localhost;Port=5432;Database=portfolio_test;Username=postgres;Password=postgres
-        run: dotnet test PortfolioSolution.slnx -c Release
+        run: dotnet test PortfolioSolution.slnx -c Release -- xUnit.ParallelizeTestCollections=false
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
