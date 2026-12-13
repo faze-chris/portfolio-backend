@@ -400,4 +400,7 @@ FodyWeavers.xsd
 # JetBrains Rider
 *.sln.iml
 
+# Environment files (keep secrets out of Git)
 .env
+.env.*
+!.env.example
