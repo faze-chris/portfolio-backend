@@ -47,3 +47,13 @@ export async function apiRequest(path, { body, ...options } = {}) {
 
   return response.json();
 }
+
+async function getCsrfToken() {
+  const res = await fetch("/api/security/csrf", {
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to fetch CSRF token.");
+  const data = await res.json();
+  return data.token;
+}
