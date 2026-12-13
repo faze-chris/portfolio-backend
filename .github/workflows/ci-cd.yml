@@ -38,11 +38,12 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Restore EF Core tools and apply migrations
+      - name: Restore NuGet packages, EF Core tools, and apply migrations
         env:
           ConnectionStrings__PortfolioDb: Host=localhost;Port=5432;Database=portfolio_test;Username=postgres;Password=postgres
         run: |
-          dotnet tool install --global dotnet-ef
+          dotnet restore PortfolioSolution.slnx
+          dotnet tool install --global dotnet-ef --version 10.*
           dotnet ef database update --project portfolio-backend.csproj
 
       - name: Run backend tests
@@ -106,9 +107,10 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Create and run EF Core migration bundle
+     - name: Create and run EF Core migration bundle
         run: |
-          dotnet tool install --global dotnet-ef
+          dotnet restore portfolio-backend.csproj
+          dotnet tool install --global dotnet-ef --version 10.*
           dotnet ef migrations bundle --project portfolio-backend.csproj --context PortfolioDb --self-contained --target-runtime linux-x64 --output out/efbundle
           ./out/efbundle --connection "${{ secrets.DB_CONNECTION }}"
 
