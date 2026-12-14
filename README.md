@@ -1,82 +1,126 @@
-# Portfolio Website (Backend & Frontend)
+# Portfolio Website (Backend, Frontend, Docker & Azure)
 
-Dit project bestaat uit twee delen in één repository: de **ASP.NET Core Backend API** in de hoofdmap en de **React Frontend** in de map `frontend`.
+Dit project bestaat uit een **ASP.NET Core (.NET 10) Minimal API** in de hoofdmap en een **React + Vite Frontend** in de map `frontend`, met **PostgreSQL** als database. De applicatie kan lokaal met Docker Compose worden gedraaid en wordt via GitHub Actions automatisch gepubliceerd naar **Microsoft Azure**.
 
-# Deel 1: Backend (Portfolio Backend API)
+* **Live Frontend (Azure):** `https://portfolio-web.proudforest-00741239.norwayeast.azurecontainerapps.io`
+* **Live Backend API (Azure):** `https://portfolio-api.proudforest-00741239.norwayeast.azurecontainerapps.io`
 
-Dit is de backend voor mijn portfolio. Het is gebouwd met ASP.NET Core Minimal API en Identity Framework. Voor de database opslag wordt een PostgreSQL database gebruikt.
+---
 
-## Stappenplan: Backend opstarten
-Volg de stappen om de backend voor de eerste keer op localhost te laten runnen:
+## 1. Lokaal starten met Docker Compose (Aanbevolen)
 
-1. Open de terminal in het project (`portfolio-backend`).
-2. Typ het commando `"dotnet build PortfolioSolution.slnx"` in om te controleren of er geen typefouten in je code zitten.
-3. Typ het commando `"dotnet ef database update --project portfolio-backend.csproj"` in. Dit zorgt ervoor dat de lege database wordt gevuld met de juiste tabellen (zoals users, projecten en blogposts). (Werkt `"dotnet ef"` niet? Installeer de tool eerst eenmalig met `"dotnet tool install --global dotnet-ef"`.)
-4. Typ het commando `"dotnet run"` in om de lokale server op te starten (deze draait op `http://localhost:5139`).
-5. Open je browser en ga naar de lokale link die in de terminal verschijnt en voeg `/swagger` toe aan de URL als dat nodig is. Hier kun je alle endpoints zien en testen.
+De snelste manier om database, backend en frontend samen te starten is met Docker Compose.
 
-## Data toevoegen aan de database
-Er zijn twee manieren waarop er data in de database komt:
+### Configuratie invullen (`.env`)
+1. Kopieer `.env.example` naar `.env` in de hoofdmap van het project (of maak een nieuw `.env`-bestand aan).
+2. Vul je eigen lokale databasegegevens in (commit `.env` **nooit**; deze staat in `.gitignore`):
+   ```env
+   POSTGRES_DB=portfolio
+   POSTGRES_USER=postgres
+   POSTGRES_PASSWORD=kies-een-lokaal-wachtwoord
+   ```
 
-### Automatisch bij het opstarten (DbInitializer)
-Zodra je de server start met `"dotnet run"`, draait er een stukje code op de achtergrond. Deze code checkt of de database helemaal leeg is. Is dat zo? Dan maakt hij direct de rollen **Admin** en **Gast** aan, en voegt hij meteen een test-admin (`admin@gmail.com` / `Admin123!`) toe. Zo kun je altijd inloggen. Nieuwe gebruikers die zich via de website registreren krijgen automatisch de rol **Gast**.
+### Containers starten en testen
+1. Bouw en start alle drie de services (`db`, `api` en `web`):
+   ```bash
+   docker compose up -d --build
+   ```
+2. Controleer of alle containers draaien:
+   ```bash
+   docker compose ps
+   ```
+3. Open de website in je browser op `http://localhost:8080`.
+4. **Gegevensbehoud testen:** vervang de containers zonder het benoemde database-volume te verwijderen:
+   ```bash
+   docker compose up -d --force-recreate
+   ```
+   Aangemaakte projecten en blogposts blijven behouden doordat PostgreSQL een benoemd Docker-volume gebruikt.
 
-### Handmatig via Swagger (POST requests)
-Om zelf nieuwe projecten of blogposts toe te voegen, doe je het volgende in de browser via Swagger:
+---
 
-1. Ga naar de `/login` endpoint (met `useCookies=true`) en log in met de test-admin gegevens.
-2. Na het inloggen herkent de server jou als Admin.
-3. Ga naar de POST endpoint van bijvoorbeeld `/api/projects`.
-4. Vul de JSON velden in (zoals Title, Description en ImageUrl).
-5. Klik op Execute. De API pakt jouw data op en slaat deze veilig op in de PostgreSQL database.
+## 2. Lokaal ontwikkelen zonder Docker
 
-## Veelgebruikte Backend Commando's
-Hier is een lijst met commando's die veel worden gebruikt tijdens het programmeren:
+### Backend (ASP.NET Core Minimal API)
+1. Open een terminal in de hoofdmap (`portfolio-backend`).
+2. Bouw de solution:
+   ```bash
+   dotnet build PortfolioSolution.slnx
+   ```
+3. Pas de EF Core-migraties toe op je lokale PostgreSQL-database:
+   ```bash
+   dotnet ef database update --project portfolio-backend.csproj
+   ```
+   *(Werkt `dotnet ef` niet? Installeer eerst eenmalig `dotnet tool install --global dotnet-ef`.)*
+4. Start de backend (draait standaard op `http://localhost:5139`):
+   ```bash
+   dotnet run
+   ```
 
-* `"dotnet run"`: Start je lokale ASP.NET Core server op. Hiermee komt je backend online en kun je via de browser naar je Swagger UI navigeren om je endpoints te testen.
-* `"dotnet build PortfolioSolution.slnx"`: Controleert de hele solution (backend en testen) op syntaxfouten zonder de server op te starten. Handig om na een aanpassing snel te checken of je ergens een puntkomma bent vergeten.
-* `"dotnet ef migrations add <Naam> --project portfolio-backend.csproj"`: Maakt een nieuw migratiebestand aan. Dit commando gebruik je direct nadat je een veld in je datamodel hebt toegevoegd, gewijzigd of verwijderd (bijvoorbeeld `"dotnet ef migrations add AddImageUrl --project portfolio-backend.csproj"`). Zorg dat de server gestopt is voordat je dit typt.
-* `"dotnet ef database update --project portfolio-backend.csproj"`: Pusht de wijzigingen uit je migratie daadwerkelijk naar de PostgreSQL database. Dit zorgt ervoor dat de nieuwe tabellen of kolommen fysiek worden aangemaakt.
+### Frontend (React + Vite)
+Open een tweede terminal:
+1. Ga naar de frontend-map en installeer dependencies:
+   ```bash
+   cd frontend
+   npm install
+   ```
+2. Start de development-server op `http://localhost:5173`:
+   ```bash
+   npm run dev
+   ```
+   Via `frontend/vite.config.js` worden `/api`, `/login` en `/register` lokaal doorgestuurd naar `http://localhost:5139`.
 
-## Testen Uitvoeren (xUnit)
-Het project bevat integratietesten voor de CRUD-operaties (Create, Read, Update, Delete) voor zowel Projects als Blogposts. Naast de standaard testen worden ook edge cases en de beveiliging getest (zoals 401 Unauthorized, 403 Forbidden, 400 BadRequest en 404 NotFound).
+### Testen uitvoeren (xUnit)
+Stop eerst `dotnet run` en draai alle integratie- en beveiligingstesten (CRUD, `401`, `403`, `400`, `404`):
+```bash
+dotnet test PortfolioSolution.slnx
+```
 
-Hoe de testen werken:
+---
 
-* `"WebApplicationFactory"` (Factory): Start een nep-server in het geheugen op met de hele API (`Program.cs`, inclusief endpoints, beveiliging en database-koppeling), zodat de testen kunnen draaien zonder `"dotnet run"` of localhost.
-* `"IClassFixture"`: Zorgt ervoor dat xUnit de WebApplicationFactory maar één keer opstart voor een hele testklasse en hergebruikt tussen de testen, zodat alles snel blijft draaien.
-* `"HttpClient"` (Client): Werkt als een nep-browser (net als Swagger) die echte HTTP-verzoeken (GET, POST, PUT, DELETE) naar de nep-server stuurt en het antwoord opvangt om te controleren met Assert.
-* Mock authenticatie (`"MockAuthHandler"` en `"MockGuestAuthHandler"`): Via `WithWebHostBuilder` wordt tijdens een test een nep-gebruiker met de rol Admin of Gast meegegeven. Zo wordt getest of een Admin toegang krijgt (201/204) en een ingelogde Gast wordt geweigerd (403 Forbidden).
+## 3. Database, Migraties & Testrollen
 
-Stop eerst `"dotnet run"` en typ: `"dotnet test PortfolioSolution.slnx"`
+### EF Core-migraties
+* **Nieuwe migratie aanmaken** na een wijziging in de modellen:
+  ```bash
+  dotnet ef migrations add <NaamVanMigratie> --project portfolio-backend.csproj
+  ```
+* **Migraties toepassen:**
+  * *Lokaal:* `dotnet ef database update --project portfolio-backend.csproj`
+  * *Op Azure:* de GitHub Actions `deploy`-job bouwt automatisch een EF Core migration bundle (`efbundle`) en past deze toe op de Azure PostgreSQL-database via de `DB_CONNECTION` secret.
 
-# Deel 2: Frontend (React + Vite)
+### Testrollen beschikbaar maken (`DbInitializer`)
+Bij het opstarten van de API controleert `DbInitializer` of de basisrollen bestaan:
+* Rollen **Admin** en **Gast** worden automatisch aangemaakt.
+* Er wordt een standaard test-admin aangemaakt zodat je direct kunt inloggen en projecten/blogposts kunt beheren.
+* Nieuwe accounts die zich via `/register` aanmelden krijgen automatisch de rol **Gast** (alleen lezen; schrijfacties worden door de API geweigerd met `403 Forbidden`).
 
-Dit is de frontend voor mijn portfolio. De website is gebouwd met React, Vite en React Router in de map `frontend` en haalt alle projecten en blogposts live op uit mijn eigen ASP.NET Core API.
+---
 
-## Stappenplan: Frontend opstarten
-Zorg dat de backend al draait via `"dotnet run"` in een eerste terminal. Open daarna een **tweede** terminal:
+## 4. CI/CD & Opnieuw publiceren op Azure
 
-1. Ga naar de frontend-map met `"cd frontend"`.
-2. Typ `"npm install"` om alle benodigde pakketten te installeren (dit hoeft alleen de eerste keer).
-3. Typ `"npm run dev"` om de lokale React-server op te starten.
-4. Open je browser en ga naar `http://localhost:5173`.
+De GitHub Actions-workflow staat in `.github/workflows/ci-cd.yml` en bestaat uit drie opeenvolgende jobs:
+1. **`verify`**: bouwt de .NET 10 backend, draait de xUnit-testen (`xUnit.ParallelizeTestCollections=false`) en controleert de React-productiebuild (`npm run build`). Bij een fout wordt de publicatie geblokkeerd.
+2. **`publish`**: logt via **OIDC** (zonder opgeslagen wachtwoorden) in op Azure, bouwt de Docker-images (`portfolio-api` en `portfolio-web`) en pusht deze naar **Azure Container Registry (`acrportfoliochris01`)**.
+3. **`deploy`**: voert de EF Core-migraties uit op **Azure Database for PostgreSQL (`pg-portfolio-chris01`)** en werkt beide **Azure Container Apps (`portfolio-api` en `portfolio-web`)** bij.
 
-## Hoe Frontend, API en Database lokaal samenwerken
-* **API-laag (`frontend/src/api/`)**: Alle fetch-aanroepen staan los van de React-componenten.
-* **Vite-proxy (`frontend/vite.config.js`)**: Alle verzoeken vanuit React naar `/api`, `/login` en `/register` worden door Vite automatisch doorgestuurd naar de backend op `http://localhost:5139`. Omdat de browser denkt dat alles op hetzelfde adres draait, worden de Identity-cookies automatisch meegestuurd (`credentials: "include"`).
-* **Rollen in de UI**: Bezoekers en ingelogde gebruikers met de rol **Gast** kunnen projecten en blogposts bekijken. Alleen gebruikers met de rol **Admin** zien de knoppen en formulieren om items toe te voegen, te bewerken of te verwijderen. De API controleert deze rechten bij elke schrijfactie nog een keer zelf.
+### Benodigde GitHub Secrets & Variables
+In **Settings → Secrets and variables → Actions** zijn ingesteld:
+* **Secret:** `DB_CONNECTION` (volledige PostgreSQL connectionstring met `SslMode=Require`).
+* **Variables:** `AZURE_DEPLOY_ENABLED`, `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`, `ACR_NAME`, `ACR_LOGIN_SERVER`, `API_APP_NAME`, `WEB_APP_NAME`.
 
-## Veelgebruikte Frontend Commando's
-(Uitvoeren in de map `frontend`):
+### Opnieuw publiceren
+1. Maak je wijziging in de code en test lokaal.
+2. Commit en push naar `main` (of merge een Pull Request naar `main`):
+   ```bash
+   git add .
+   git commit -m "Beschrijving van je wijziging"
+   git push origin main
+   ```
+3. Volg de voortgang onder het tabblad **Actions** op GitHub. Zodra `verify`, `publish` en `deploy` groen zijn, staat de nieuwe versie direct live op Azure met behoud van bestaande databasegegevens.
 
-* `"npm install"`: Installeert alle benodigde dependencies uit `package.json`.
-* `"npm run dev"`: Start de lokale Vite development-server op `http://localhost:5173`.
-* `"npm run build"`: Bouwt de productie-versie van de React-app in `frontend/dist` en controleert of er geen build-fouten in de code zitten.
+---
 
-## Aandachtspunten voor Deployment (Cookies & CSRF)
-Lokaal werkt alles via de Vite-proxy op `http://localhost`, maar vóór een echte deployment naar een server zijn de volgende instellingen belangrijk:
-
-* **Cookies (`HttpOnly`, `Secure`, `SameSite`)**: De Identity-cookie moet op `HttpOnly` staan zodat JavaScript er niet bij kan, en op `Secure` zodat deze alleen over **HTTPS** wordt verstuurd. Draaien frontend en API later op verschillende domeinen, dan is `SameSite=None; Secure` nodig samen met een strikte CORS-configuratie (`AllowCredentials()` met een vaste domeinnaam, geen `*`).
-* **CSRF-beveiliging**: Omdat cookies automatisch worden meegestuurd bij verzoeken, moet bij een publieke deployment Antiforgery / CSRF-bescherming worden ingesteld voor schrijfacties (`POST`, `PUT`, `DELETE`).
-* **Geen geheimen in de frontend**: Wachtwoorden, keys en connection strings worden nooit in de React-code of `localStorage` opgeslagen.
+## 5. Beveiliging in Productie
+* **HTTPS & Reverse Proxy:** Azure Container Apps verzorgt HTTPS. De Nginx-container (`portfolio-web`) proxyt `/api/` en `POST`-aanvragen voor authenticatie via `API_URL` naar `portfolio-api`, zodat alle verzoeken *same-origin* blijven.
+* **Cookies & CSRF:** Authenticatiecookies gebruiken `HttpOnly` en `Secure`. Schrijvende endpoints zijn beveiligd met `CsrfFilter` en rolcontrole (`Admin`/`Editor`).
+* **Geheimen:** Geen wachtwoorden, tokens of connectionstrings in Git of frontend-code; configuratie verloopt via `.env` (lokaal), GitHub Secrets en Azure Container Apps secrets.
